@@ -28,7 +28,6 @@
 #include "esp_capture_types.h"
 #include "esp_capture_path_if.h"
 #include "esp_capture_audio_src_if.h"
-#include "esp_capture_video_src_if.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -42,7 +41,7 @@ typedef void *esp_capture_handle_t;
 /**
  * @brief  Capture path handle
  * @note  A capture system may contain multiple capture paths
- *        Each path can have its special audio and video settings and can be configured to connect to muxer or not.
+ *        Each path can have its special audio settings and can be configured to connect to muxer or not.
  */
 typedef void *esp_capture_path_handle_t;
 
@@ -50,9 +49,9 @@ typedef void *esp_capture_path_handle_t;
  * @brief  Capture sync mode
  */
 typedef enum {
-    ESP_CAPTURE_SYNC_MODE_NONE,   /*!< Audio and video without sync */
-    ESP_CAPTURE_SYNC_MODE_SYSTEM, /*!< Audio and video synced with system time */
-    ESP_CAPTURE_SYNC_MODE_AUDIO,  /*!< Video sync follow audio */
+    ESP_CAPTURE_SYNC_MODE_NONE,   /*!< Audio and  without sync */
+    ESP_CAPTURE_SYNC_MODE_SYSTEM, /*!< Audio and  synced with system time */
+    ESP_CAPTURE_SYNC_MODE_AUDIO,  /*!< Audio sync follow audio */
 } esp_capture_sync_mode_t;
 
 /**
@@ -61,7 +60,6 @@ typedef enum {
 typedef struct {
     esp_capture_sync_mode_t     sync_mode;    /*!< Capture sync mode */
     esp_capture_audio_src_if_t *audio_src;    /*!< Capture audio source interface */
-    esp_capture_video_src_if_t *video_src;    /*!< Capture video source interface */
     esp_capture_path_if_t      *capture_path; /*!< Capture path interface */
 } esp_capture_cfg_t;
 
@@ -91,7 +89,6 @@ typedef enum {
 typedef enum {
     ESP_CAPTURE_MUXER_MASK_ALL   = 0, /*!< Mux for both audio and video */
     ESP_CAPTURE_MUXER_MASK_AUDIO = 1, /*!< Mux for audio stream only */
-    ESP_CAPTURE_MUXER_MASK_VIDEO = 2, /*!< Mux for video stream only */
 } esp_capture_muxer_mask_t;
 
 /**

@@ -2,7 +2,6 @@
 #include "codec_board.h"
 #include "esp_capture_path_simple.h"
 #include "esp_capture_audio_enc.h"
-#include "esp_capture_video_enc.h"
 #include "av_render.h"
 #include "av_render_default.h"
 #include "common.h"
@@ -11,8 +10,6 @@
 #include "media_lib_os.h"
 #include "esp_timer.h"
 #include "esp_audio_enc_default.h"
-#include "esp_video_enc_default.h"
-#include "esp_video_dec_default.h"
 #include "esp_audio_dec_default.h"
 #include "esp_capture_defaults.h"
 
@@ -27,16 +24,13 @@
 
 typedef struct {
     esp_capture_path_handle_t   capture_handle;
-    esp_capture_venc_if_t      *vid_enc;
     esp_capture_aenc_if_t      *aud_enc;
-    esp_capture_video_src_if_t *vid_src;
     esp_capture_audio_src_if_t *aud_src;
     esp_capture_path_if_t      *path_if;
 } capture_system_t;
 
 typedef struct {
     audio_render_handle_t audio_render;
-    video_render_handle_t video_render;
     av_render_handle_t    player;
 } player_system_t;
 
@@ -49,45 +43,11 @@ static const uint8_t *music_to_play;
 static int            music_size;
 static int            music_duration;
 
-// static esp_capture_video_src_if_t *create_video_source(void)
-// {
-//     camera_cfg_t cam_pin_cfg = {};
-//     int ret = get_camera_cfg(&cam_pin_cfg);
-//     if (ret != 0) {
-//         return NULL;
-//     }
-//     if (cam_pin_cfg.type == CAMERA_TYPE_DVP) {
-//         esp_capture_video_dvp_src_cfg_t dvp_config = { 0 };
-//         dvp_config.buf_count = 2;
-//         dvp_config.reset_pin = cam_pin_cfg.reset;
-//         dvp_config.pwr_pin = cam_pin_cfg.pwr;
-//         dvp_config.data[0] = cam_pin_cfg.data[0];
-//         dvp_config.data[1] = cam_pin_cfg.data[1];
-//         dvp_config.data[2] = cam_pin_cfg.data[2];
-//         dvp_config.data[3] = cam_pin_cfg.data[3];
-//         dvp_config.data[4] = cam_pin_cfg.data[4];
-//         dvp_config.data[5] = cam_pin_cfg.data[5];
-//         dvp_config.data[6] = cam_pin_cfg.data[6];
-//         dvp_config.data[7] = cam_pin_cfg.data[7];
-//         dvp_config.vsync_pin = cam_pin_cfg.vsync;
-//         dvp_config.href_pin = cam_pin_cfg.href;
-//         dvp_config.pclk_pin = cam_pin_cfg.pclk;
-//         dvp_config.xclk_pin = cam_pin_cfg.xclk;
-//         dvp_config.xclk_freq = 20000000;
-//         return esp_capture_new_video_dvp_src(&dvp_config);
-//     }
-//     return NULL;
-// }
 
 static int build_capture_system(void)
 {
     capture_sys.aud_enc = esp_capture_new_audio_encoder();
     RET_ON_NULL(capture_sys.aud_enc, -1);
-    // capture_sys.vid_enc = esp_capture_new_video_encoder();
-    // RET_ON_NULL(capture_sys.vid_enc, -1);
-
-    // capture_sys.vid_src = create_video_source();
-    // RET_ON_NULL(capture_sys.vid_src, -1);
 
     esp_capture_audio_codec_src_cfg_t codec_cfg = {
         .record_handle = get_record_handle(),
@@ -96,7 +56,6 @@ static int build_capture_system(void)
     RET_ON_NULL(capture_sys.aud_src, -1);
     esp_capture_simple_path_cfg_t simple_cfg = {
         .aenc = capture_sys.aud_enc,
-        // .venc = capture_sys.vid_enc,
     };
     capture_sys.path_if = esp_capture_build_simple_path(&simple_cfg);
     RET_ON_NULL(capture_sys.path_if, -1);
@@ -104,7 +63,6 @@ static int build_capture_system(void)
     esp_capture_cfg_t cfg = {
         .sync_mode = ESP_CAPTURE_SYNC_MODE_AUDIO,
         .audio_src = capture_sys.aud_src,
-        // .video_src = capture_sys.vid_src,
         .capture_path = capture_sys.path_if,
     };
     esp_capture_open(&cfg, &capture_sys.capture_handle);
@@ -122,19 +80,11 @@ static int build_player_system()
         ESP_LOGE(TAG, "Fail to create audio render");
         return -1;
     }
-
-    // if (player_sys.video_render == NULL) {
-    //     ESP_LOGE(TAG, "Fail to create video render");
-    //     // Allow not display
-    // }
     av_render_cfg_t render_cfg = {
         .audio_render = player_sys.audio_render,
-        // .video_render = player_sys.video_render,
         .audio_raw_fifo_size = 4096,
         .audio_render_fifo_size = 6 * 1024,
-        // .video_raw_fifo_size = 500 * 1024,
         .allow_drop_data = false,
-        //.video_render_fifo_size = 4*1024,
     };
     player_sys.player = av_render_open(&render_cfg);
     if (player_sys.player == NULL) {
@@ -146,10 +96,8 @@ static int build_player_system()
 
 int media_sys_buildup(void)
 {
-    // Register for default audio and video codecs
-    // esp_video_enc_register_default();
+    // Register for default audio
     esp_audio_enc_register_default();
-    // esp_video_dec_register_default();
     esp_audio_dec_register_default();
     // Build capture system
     build_capture_system();
@@ -162,65 +110,6 @@ int media_sys_get_provider(esp_webrtc_media_provider_t *provide)
 {
     provide->capture = capture_sys.capture_handle;
     provide->player = player_sys.player;
-    return 0;
-}
-
-int test_capture_to_player(void)
-{
-    esp_capture_sink_cfg_t sink_cfg = {
-        .audio_info = {
-            .codec = ESP_CAPTURE_CODEC_TYPE_G711A,
-            .sample_rate = 8000,
-            .channel = 1,
-            .bits_per_sample = 16,
-        },
-        .video_info = { .codec = ESP_CAPTURE_CODEC_TYPE_MJPEG, .width = VIDEO_WIDTH, .height = VIDEO_HEIGHT, .fps = 20 },
-    };
-    // Create capture
-    esp_capture_path_handle_t capture_path = NULL;
-    esp_capture_setup_path(capture_sys.capture_handle, ESP_CAPTURE_PATH_PRIMARY, &sink_cfg, &capture_path);
-    esp_capture_enable_path(capture_path, ESP_CAPTURE_RUN_TYPE_ALWAYS);
-    // Create player
-    av_render_audio_info_t render_aud_info = {
-        .codec = AV_RENDER_AUDIO_CODEC_G711A,
-        .sample_rate = 8000,
-        .channel = 1,
-    };
-    av_render_add_audio_stream(player_sys.player, &render_aud_info);
-
-    av_render_video_info_t render_vid_info = {
-        .codec = AV_RENDER_VIDEO_CODEC_MJPEG,
-    };
-    av_render_add_video_stream(player_sys.player, &render_vid_info);
-    uint32_t start_time = (uint32_t)(esp_timer_get_time() / 1000);
-    esp_capture_start(capture_sys.capture_handle);
-    while ((uint32_t)(esp_timer_get_time() / 1000) < start_time + 2000) {
-        media_lib_thread_sleep(30);
-        esp_capture_stream_frame_t frame = {
-            .stream_type = ESP_CAPTURE_STREAM_TYPE_AUDIO,
-        };
-        while (esp_capture_acquire_path_frame(capture_path, &frame, true) == ESP_CAPTURE_ERR_OK) {
-            av_render_audio_data_t audio_data = {
-                .data = frame.data,
-                .size = frame.size,
-                .pts = frame.pts,
-            };
-            av_render_add_audio_data(player_sys.player, &audio_data);
-            esp_capture_release_path_frame(capture_path, &frame);
-        }
-        frame.stream_type = ESP_CAPTURE_STREAM_TYPE_VIDEO;
-        while (esp_capture_acquire_path_frame(capture_path, &frame, true) == ESP_CAPTURE_ERR_OK) {
-            av_render_video_data_t video_data = {
-                .data = frame.data,
-                .size = frame.size,
-                .pts = frame.pts,
-            };
-            av_render_add_video_data(player_sys.player, &video_data);
-            esp_capture_release_path_frame(capture_path, &frame);
-        }
-    }
-    esp_capture_stop(capture_sys.capture_handle);
-    av_render_reset(player_sys.player);
     return 0;
 }
 

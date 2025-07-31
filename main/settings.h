@@ -6,15 +6,11 @@
 extern "C" {
 #endif
 
-#define TEST_BOARD_NAME "DUMMY_CODEC_BOARD"
+#define AUDIO_BOARD_NAME "DUMMY_CODEC_BOARD"
 /**
  * @brief  Set for wifi ssid
  */
 #define WIFI_SSID     "XYTFRobotics"
-
-#define VIDEO_WIDTH  320
-#define VIDEO_HEIGHT 240
-#define VIDEO_FPS    10
 
 /**
  * @brief  Set for wifi password

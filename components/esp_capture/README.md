@@ -1,6 +1,6 @@
 # ESP_Capture
 
-`esp_capture` is an integrated capture module for capturing audio and video data. It supports various audio and video capture devices and codecs, allowing users to easily acquire audio/video frame data or container data.
+`esp_capture` is an integrated capture module for capturing audio and video data. It supports various audio and capture devices and codecs, allowing users to easily acquire audio/video frame data or container data.
 
 ## Features
 

@@ -182,26 +182,9 @@ static board_cfg_line_t *parse_section(const char *s, int size, int *consume)
     return cfg_line;
 }
 
-static int fill_i2c_cfg(board_cfg_attr_t *attr)
-{
-    if (codec_section->i2c_num >= MAX_I2C_NUM) {
-        return -1;
-    }
-    codec_i2c_pin_t *i2c_cfg = &codec_section->i2c_pin[codec_section->i2c_num++];
-    while (attr) {
-        if (str_same(attr->attr, "sda")) {
-            i2c_cfg->sda = atoi(attr->value);
-        } else if (str_same(attr->attr, "scl")) {
-            i2c_cfg->scl = atoi(attr->value);
-        }
-        attr = attr->next;
-    }
-    return 0;
-}
-
 static int fill_i2s_cfg(board_cfg_attr_t *attr)
 {
-    if (codec_section->i2s_num >= MAX_I2C_NUM) {
+    if (codec_section->i2s_num >= MAX_I2S_NUM) {
         return -1;
     }
     codec_i2s_pin_t *i2s_cfg = &codec_section->i2s_pin[codec_section->i2s_num++];
@@ -229,12 +212,6 @@ static codec_type_t get_codec_type(const char *type)
     if (str_same(type, "ES8311")) {
         return CODEC_TYPE_ES8311;
     }
-    if (str_same(type, "ES8388")) {
-        return CODEC_TYPE_ES8388;
-    }
-    if (str_same(type, "ES7243")) {
-        return CODEC_TYPE_ES7243;
-    }
     if (str_same(type, "ES7210")) {
         return CODEC_TYPE_ES7210;
     }
@@ -255,12 +232,7 @@ static int fill_codec_cfg(board_cfg_attr_t *attr, uint8_t codec_dir)
     codec_section->codec[codec_section->codec_num].codec_dir = codec_dir;
     codec_cfg_t *codec_cfg = &codec_section->codec[codec_section->codec_num].codec_cfg;
     while (attr) {
-        if (str_same(attr->attr, "i2c_port")) {
-            codec_cfg->i2c_port = atoi(attr->value);
-            if (codec_cfg->i2c_port >= codec_section->i2c_num) {
-                return -1;
-            }
-        } else if (str_same(attr->attr, "i2s_port")) {
+        if (str_same(attr->attr, "i2s_port")) {
             codec_cfg->i2s_port = atoi(attr->value);
             if (codec_cfg->i2s_port >= codec_section->i2s_num) {
                 return -1;
@@ -276,8 +248,6 @@ static int fill_codec_cfg(board_cfg_attr_t *attr, uint8_t codec_dir)
             if (codec_cfg->codec_type == CODEC_TYPE_NONE) {
                 return -1;
             }
-        } else if (str_same(attr->attr, "i2c_addr")) {
-            codec_cfg->i2c_addr = (uint8_t) atoi(attr->value);
         }
         attr = attr->next;
     }
@@ -286,103 +256,12 @@ static int fill_codec_cfg(board_cfg_attr_t *attr, uint8_t codec_dir)
     return 0;
 }
 
-static int fill_sdcard_cfg(board_cfg_attr_t *attr)
-{
-    if (codec_section->sdcard_num >= 1) {
-        return -1;
-    }
-    sdcard_cfg_t *sdcard_cfg = &codec_section->sdcard;
-    sdcard_cfg->power = -1;
-    while (attr) {
-        if (str_same(attr->attr, "clk")) {
-            sdcard_cfg->clk = (int16_t) atoi(attr->value);
-        } else if (str_same(attr->attr, "cmd")) {
-            sdcard_cfg->cmd = (int16_t) atoi(attr->value);
-        } else if (str_same(attr->attr, "d0")) {
-            sdcard_cfg->d0 = (int16_t) atoi(attr->value);
-        } else if (str_same(attr->attr, "d1")) {
-            sdcard_cfg->d1 = (int16_t) atoi(attr->value);
-        } else if (str_same(attr->attr, "d2")) {
-            sdcard_cfg->d2 = (int16_t) atoi(attr->value);
-        } else if (str_same(attr->attr, "d3")) {
-            sdcard_cfg->d3 = (int16_t) atoi(attr->value);
-        } else if (str_same(attr->attr, "power")) {
-            sdcard_cfg->power = (int16_t) atoi(attr->value);
-        }
-        attr = attr->next;
-    }
-    printf("Sdcard clk:%d cmd:%d d0:%d\n", sdcard_cfg->clk, sdcard_cfg->cmd, sdcard_cfg->d0);
-    codec_section->sdcard_num++;
-    return 0;
-}
-
-static camera_type_t get_camera_type(const char* s) {
-    if (str_same(s, "dvp")) {
-        return CAMERA_TYPE_DVP;
-    }
-    if (str_same(s, "usb")) {
-        return CAMERA_TYPE_USB;
-    }
-    if (str_same(s, "mipi")) {
-        return CAMERA_TYPE_MIPI;
-    }
-    return CAMERA_TYPE_NONE;
-}
-
-static int fill_camera_cfg(board_cfg_attr_t *attr)
-{
-    if (codec_section->camera_num >= 1) {
-        return -1;
-    }
-    camera_cfg_t *camera_cfg = &codec_section->camera;
-    for (int i = 0; i < sizeof(camera_cfg->data)/sizeof(camera_cfg->data[0]); i++) {
-        camera_cfg->data[i] = -1;
-    }
-    camera_cfg->pwr = -1;
-    camera_cfg->reset = -1;
-    while (attr) {
-        if (str_same(attr->attr, "type")) {
-            camera_cfg->type = get_camera_type(attr->value);
-        }
-        if (str_same(attr->attr, "xclk")) {
-            camera_cfg->xclk = (int16_t) atoi(attr->value);
-        } else if (str_same(attr->attr, "pclk")) {
-            camera_cfg->pclk = (int16_t) atoi(attr->value);
-        } else if (str_same(attr->attr, "pwr")) {
-            camera_cfg->pwr = (int16_t) atoi(attr->value);
-        } else if (str_same(attr->attr, "reset")) {
-            camera_cfg->reset = (int16_t) atoi(attr->value);
-        } else if (str_same(attr->attr, "vsync")) {
-            camera_cfg->vsync = (int16_t) atoi(attr->value);
-        } else if (str_same(attr->attr, "href")) {
-            camera_cfg->href = (int16_t) atoi(attr->value);
-        }  else if (str_same(attr->attr, "de")) {
-            camera_cfg->de = (int16_t) atoi(attr->value);
-        } else if (attr->attr[0] == 'd' && attr->attr[1] >= '0' && attr->attr[1] <= '9') {
-            int n = atoi(attr->attr + 1);
-            if (n < sizeof(camera_cfg->data)/sizeof(camera_cfg->data[0])) {
-                camera_cfg->data[n] = (int16_t) atoi(attr->value);
-            }
-        }
-        attr = attr->next;
-    }
-    codec_section->camera_num++;
-    return 0;
-}
 
 static int fill_cfg(board_cfg_line_t *cfg_line)
 {
     board_cfg_attr_t *attr = cfg_line->attr;
-    if (str_same(cfg_line->type, "i2c")) {
-        if (fill_i2c_cfg(attr) != 0) {
-            return -1;
-        }
-    } else if (str_same(cfg_line->type, "i2s")) {
+    if (str_same(cfg_line->type, "i2s")) {
         if (fill_i2s_cfg(attr) != 0) {
-            return -1;
-        }
-    } else if (str_same(cfg_line->type, "sdcard")) {
-        if (fill_sdcard_cfg(attr) != 0) {
             return -1;
         }
     } else if (str_same(cfg_line->type, "in_out")) {
@@ -397,11 +276,7 @@ static int fill_cfg(board_cfg_line_t *cfg_line)
         if (fill_codec_cfg(attr, CODEC_DIR_IN) != 0) {
             return -1;
         }
-    }  else if (str_same(cfg_line->type, "camera")) {
-        if (fill_camera_cfg(attr) != 0) {
-            return -1;
-        }
-    }
+    }  
     return 0;
 }
 

@@ -11,7 +11,7 @@ static const char *TAG = "Board";
 void init_board()
 {
     ESP_LOGI(TAG, "Init board.");
-    set_codec_board_type(TEST_BOARD_NAME);
+    set_codec_board_type(AUDIO_BOARD_NAME);
     // Notes when use playback and record at same time, must set reuse_dev = false
     codec_init_cfg_t cfg = {.reuse_dev = false,
                             .in_mode = CODEC_I2S_MODE_STD,

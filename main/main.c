@@ -15,7 +15,7 @@
 #include "settings.h"
 #include "common.h"
 
-static const char *TAG = "Webrtc_Test";
+static const char *TAG = "Webrtc_dual_audio";
 static struct {
     struct arg_str *room_id;
     struct arg_end *end;
@@ -99,10 +99,6 @@ static int server_cli(int argc, char **argv)
     return 0;
 }
 
-static int capture_to_player_cli(int argc, char **argv)
-{
-    return test_capture_to_player();
-}
 
 static int measure_cli(int argc, char **argv)
 {
@@ -118,7 +114,7 @@ static int init_console()
 {
     esp_console_repl_t *repl = NULL;
     esp_console_repl_config_t repl_config = ESP_CONSOLE_REPL_CONFIG_DEFAULT();
-    repl_config.prompt = "esp>";
+    repl_config.prompt = "<esp32s3>";
     repl_config.task_stack_size = 10 * 1024;
     repl_config.task_priority = 22;
     repl_config.max_cmdline_length = 1024;
@@ -126,15 +122,12 @@ static int init_console()
 #if CONFIG_ESP_CONSOLE_UART
     esp_console_dev_uart_config_t uart_config = ESP_CONSOLE_DEV_UART_CONFIG_DEFAULT();
     ESP_ERROR_CHECK(esp_console_new_repl_uart(&uart_config, &repl_config, &repl));
-#elif CONFIG_ESP_CONSOLE_USB_CDC
-    esp_console_dev_usb_cdc_config_t cdc_config = ESP_CONSOLE_DEV_CDC_CONFIG_DEFAULT();
-    ESP_ERROR_CHECK(esp_console_new_repl_usb_cdc(&cdc_config, &repl_config, &repl));
 #elif CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
     esp_console_dev_usb_serial_jtag_config_t usbjtag_config = ESP_CONSOLE_DEV_USB_SERIAL_JTAG_CONFIG_DEFAULT();
     ESP_ERROR_CHECK(esp_console_new_repl_usb_serial_jtag(&usbjtag_config, &repl_config, &repl));
 #endif
 
-    room_args.room_id = arg_str1(NULL, NULL, "<w123456>", "room name");
+    room_args.room_id = arg_str1(NULL, NULL, "<123456>", "room name");
     room_args.end = arg_end(2);
     esp_console_cmd_t cmds[] = {
         {
@@ -164,11 +157,6 @@ static int init_console()
             .func = assert_cli,
         },
         {
-            .command = "rec2play",
-            .help = "Play capture content\n",
-            .func = capture_to_player_cli,
-        },
-        {
             .command = "wifi",
             .help = "wifi ssid psw\r\n",
             .func = wifi_cli,
@@ -178,7 +166,7 @@ static int init_console()
             .help = "measure system loading\r\n",
             .func = measure_cli,
         },
-         {
+        {
             .command = "server",
             .help = "Select server\r\n",
             .func = server_cli,
@@ -201,18 +189,6 @@ static void thread_scheduler(const char *thread_name, media_lib_thread_cfg_t *th
     if (strcmp(thread_name, "start") == 0) {
         thread_cfg->stack_size = 6 * 1024;
     }
-    if (strcmp(thread_name, "venc") == 0) {
-#if CONFIG_IDF_TARGET_ESP32S3
-        thread_cfg->stack_size = 20 * 1024;
-#endif
-        thread_cfg->priority = 10;
-    }
-#ifdef WEBRTC_SUPPORT_OPUS
-    if (strcmp(thread_name, "aenc") == 0) {
-        thread_cfg->stack_size = 40 * 1024;
-        thread_cfg->priority = 10;
-    }
-#endif
 }
 
 static char* gen_room_id_use_mac(void)
@@ -220,7 +196,7 @@ static char* gen_room_id_use_mac(void)
     static char room_mac[16];
     uint8_t mac[6];
     network_get_mac(mac);
-    snprintf(room_mac, sizeof(room_mac)-1, "esp_%02x%02x%02x", mac[3], mac[4], mac[5]);
+    snprintf(room_mac, sizeof(room_mac)-1, "%02x%02x%02x", mac[3], mac[4], mac[5]);
     return room_mac;
 }
 
@@ -233,7 +209,7 @@ static int network_event_handler(bool connected)
             snprintf(room_url, sizeof(room_url), "%s/join/%s", server_url, room);
             ESP_LOGI(TAG, "Start to join in room %s", room);
             if (start_webrtc(room_url) == 0) {
-                ESP_LOGW(TAG, "Please use browser to join in %s on %s/doorbell", room, server_url);
+                ESP_LOGW(TAG, "Please use browser to join in room number: %s on website:%s/doorbell", room, server_url);
             }
         });
     } else {

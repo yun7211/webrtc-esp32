@@ -179,14 +179,8 @@ int start_webrtc(char *url)
                 .codec = ESP_PEER_AUDIO_CODEC_G711A,
 #endif
             },
-            // .video_info = {
-            //     .codec = ESP_PEER_VIDEO_CODEC_H264,
-            //     .width = VIDEO_WIDTH,
-            //     .height = VIDEO_HEIGHT,
-            //     .fps = VIDEO_FPS,
-            // },
             .audio_dir = ESP_PEER_MEDIA_DIR_SEND_RECV,
-            .video_dir = ESP_PEER_MEDIA_DIR_NONE,//
+            .video_dir = ESP_PEER_MEDIA_DIR_SEND_ONLY,
             .on_custom_data = door_bell_on_cmd,
             .enable_data_channel = DATA_CHANNEL_ENABLED,
             .no_auto_reconnect = true, // No auto connect peer when signaling connected

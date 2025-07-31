@@ -1,27 +1,3 @@
-/**
- * ESPRESSIF MIT License
- *
- * Copyright (c) 2025 <ESPRESSIF SYSTEMS (SHANGHAI) CO., LTD>
- *
- * Permission is hereby granted for use on all ESPRESSIF SYSTEMS products, in which case,
- * it is free of charge, to any person obtaining a copy of this software and associated
- * documentation files (the "Software"), to deal in the Software without restriction, including
- * without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense,
- * and/or sell copies of the Software, and to permit persons to whom the Software is furnished
- * to do so, subject to the following conditions:
- *
- * The above copyright notice and this permission notice shall be included in all copies or
- * substantial portions of the Software.
- *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
- * FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
- * COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
- * IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
- * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
- *
- */
-
 #pragma once
 
 #include <stdint.h>
@@ -58,15 +34,6 @@ typedef enum {
     ESP_CAPTURE_CODEC_TYPE_G711U,   /*!< Audio G711-ULaw codec */
     ESP_CAPTURE_CODEC_TYPE_OPUS,    /*!< Audio OPUS codec */
     ESP_CAPTURE_CODEC_TYPE_AAC,     /*!< Audio AAC codec */
-    ESP_CAPTURE_CODEC_TYPE_VIDEO = 0x40,
-    ESP_CAPTURE_CODEC_TYPE_H264,    /*!< Video H264 codec */
-    ESP_CAPTURE_CODEC_TYPE_MJPEG,   /*!< Video JPEG codec */
-    ESP_CAPTURE_CODEC_TYPE_RGB565,  /*!< Video RGB565 codec */
-    ESP_CAPTURE_CODEC_TYPE_RGB8888, /*!< Video RGB8888 codec */
-    ESP_CAPTURE_CODEC_TYPE_YUV420P, /*!< Video YUV420 progressive codec */
-    ESP_CAPTURE_CODEC_TYPE_YUV422P, /*!< Video YUV422 progressive codec */
-    ESP_CAPTURE_CODEC_TYPE_YUV420,  /*!< Video YUV420 codec */
-    ESP_CAPTURE_CODEC_TYPE_YUV422,  /*!< Video YUV422 codec */
 } esp_capture_codec_type_t;
 
 /**
@@ -75,7 +42,6 @@ typedef enum {
 typedef enum {
     ESP_CAPTURE_STREAM_TYPE_NONE,
     ESP_CAPTURE_STREAM_TYPE_AUDIO, /*!< Audio stream type */
-    ESP_CAPTURE_STREAM_TYPE_VIDEO, /*!< Video stream type */
     ESP_CAPTURE_STREAM_TYPE_MUXER, /*!< Mux stream type */
 } esp_capture_stream_type_t;
 
@@ -99,24 +65,12 @@ typedef struct {
     uint8_t                  bits_per_sample; /*!< Audio bits per sample */
 } esp_capture_audio_info_t;
 
-/**
- * @brief  Capture video information
- */
-typedef struct {
-    esp_capture_codec_type_t codec;  /*!< Video codec */
-    uint32_t                 width;  /*!< Video width */
-    uint32_t                 height; /*!< Video height */
-    uint8_t                  fps;    /*!< Video frames per second */
-    uint32_t                 bitrate;
-    uint32_t                 gop;
-} esp_capture_video_info_t;
 
 /**
  * @brief  Capture sink configuration
  */
 typedef struct {
     esp_capture_audio_info_t audio_info; /*!< Audio sink information */
-    esp_capture_video_info_t video_info; /*!< Video sink information */
 } esp_capture_sink_cfg_t;
 
 /**

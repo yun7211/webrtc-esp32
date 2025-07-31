@@ -244,36 +244,6 @@ int msg_q_number(msg_q_handle_t q) {
     return n;
 }
 
-#if 0
-int msg_q_sort(msg_q_t*q, msg_q_cmp cmp_func, void* tag) {
-    if (q) {
-        pthread_mutex_lock(&(q->data_mutex));
-        int total_swap = 0;
-        if (q->filled > 1) {
-            int i, j;
-            for (i = 0; i < q->filled - 1; i++) {
-               int swap = 0;
-               for (j = 0; j < q->filled -1 -i; j++) {
-                   int a = (j + q->cur) % q->number;
-                   int b = (j + 1+ q->cur) % q->number;
-                   void* cmp_a = q->data[a];
-                   void* cmp_b = q->data[b];
-                   if (cmp_func(cmp_a, cmp_b, tag) > 0) {
-                       q->data[a] = cmp_b;
-                       q->data[b] = cmp_a;
-                       swap++;
-                   }
-               }
-               total_swap += swap;
-               if (swap == 0) break;
-            }
-            printf("have video frame:%d swap:%d\n", q->filled, total_swap);
-        }
-        pthread_mutex_unlock(&(q->data_mutex));
-    }
-    return 0;
-}
-#endif
 
 void msg_q_destroy(msg_q_handle_t q) {
     if (q) {

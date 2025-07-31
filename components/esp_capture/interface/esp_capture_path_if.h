@@ -52,8 +52,6 @@ typedef enum {
 typedef enum {
     ESP_CAPTURE_PATH_SET_TYPE_NONE,          /*!< Set type NONE */
     ESP_CAPTURE_PATH_SET_TYPE_AUDIO_BITRATE, /*!< Set for audio bitrate */
-    ESP_CAPTURE_PATH_SET_TYPE_VIDEO_BITRATE, /*!< Set for video bitrate */
-    ESP_CAPTURE_PATH_SET_TYPE_VIDEO_FPS,     /*!< Set for video frame per second */
 } esp_capture_path_set_type_t;
 
 /**
@@ -64,9 +62,6 @@ typedef enum {
     ESP_CAPTURE_PATH_EVENT_AUDIO_STARTED     = 1,
     ESP_CAPTURE_PATH_EVENT_AUDIO_NOT_SUPPORT = 2,
     ESP_CAPTURE_PATH_EVENT_AUDIO_ERROR       = 3,
-    ESP_CAPTURE_PATH_EVENT_VIDEO_STARTED     = 4,
-    ESP_CAPTURE_PATH_EVENT_VIDEO_NOT_SUPPORT = 5,
-    ESP_CAPTURE_PATH_EVENT_VIDEO_ERROR       = 6,
 } esp_capture_path_event_type_t;
 
 /**
@@ -83,10 +78,6 @@ typedef struct {
      */
     int (*release_src_frame)(void *src, esp_capture_stream_frame_t *frame);
 
-    /**
-     * @brief  Negotiate video capabilities between source and destination.
-    */
-    int (*nego_video)(void *src, esp_capture_video_info_t *in_cap, esp_capture_video_info_t *out_caps);
 
     /**
      * @brief  Negotiate audio capabilities between source and destination.

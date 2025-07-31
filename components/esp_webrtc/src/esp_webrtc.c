@@ -1,27 +1,3 @@
-/**
- * ESPRESSIF MIT License
- *
- * Copyright (c) 2025 <ESPRESSIF SYSTEMS (SHANGHAI) CO., LTD>
- *
- * Permission is hereby granted for use on all ESPRESSIF SYSTEMS products, in which case,
- * it is free of charge, to any person obtaining a copy of this software and associated
- * documentation files (the "Software"), to deal in the Software without restriction, including
- * without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense,
- * and/or sell copies of the Software, and to permit persons to whom the Software is furnished
- * to do so, subject to the following conditions:
- *
- * The above copyright notice and this permission notice shall be included in all copies or
- * substantial portions of the Software.
- *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
- * FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
- * COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
- * IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
- * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
- *
- */
-
 #include <stdio.h>
 #include <stdint.h>
 #include <stddef.h>
@@ -123,37 +99,7 @@ static void _media_send(void *ctx)
             if (webrtc_tracing) {
                 printf("A\n");
             }
-        }
-    }
-    if (rtc->rtc_cfg.peer_cfg.video_info.codec) {
-        esp_capture_stream_frame_t video_frame = {
-            .stream_type = ESP_CAPTURE_STREAM_TYPE_VIDEO,
-        };
-        int ret = esp_capture_acquire_path_frame(rtc->capture_path, &video_frame, true);
-        if (ret == ESP_CAPTURE_ERR_OK) {
-            if (rtc->rtc_cfg.peer_cfg.enable_data_channel && rtc->rtc_cfg.peer_cfg.video_over_data_channel) {
-                esp_peer_data_frame_t data_frame = {
-                    .type = ESP_PEER_DATA_CHANNEL_DATA,
-                    .data = video_frame.data,
-                    .size = video_frame.size,
-                };
-                esp_peer_send_data(rtc->pc, &data_frame);
-            } else {
-                esp_peer_video_frame_t video_send_frame = {
-                    .pts = video_frame.pts,
-                    .data = video_frame.data,
-                    .size = video_frame.size,
-                };
-                esp_peer_send_video(rtc->pc, &video_send_frame);
-            }
-            esp_capture_release_path_frame(rtc->capture_path, &video_frame);
-            rtc->vid_send_pts = video_frame.pts;
-            rtc->vid_send_num++;
-            rtc->vid_send_size += video_frame.size;
-            if (webrtc_tracing) {
-                printf("V\n");
-            }
-        }
+        }       
     }
 }
 
@@ -261,34 +207,8 @@ static void pc_task(void *arg)
     media_lib_thread_destroy(NULL);
 }
 
-static av_render_video_codec_t get_video_dec_codec(esp_peer_video_codec_t codec)
-{
-    switch (codec) {
-        case ESP_PEER_VIDEO_CODEC_H264:
-            return AV_RENDER_VIDEO_CODEC_H264;
-        case ESP_PEER_VIDEO_CODEC_MJPEG:
-            return AV_RENDER_VIDEO_CODEC_MJPEG;
-        default:
-            return AV_RENDER_VIDEO_CODEC_NONE;
-    }
-}
-static void convert_dec_vid_info(esp_peer_video_stream_info_t *info, av_render_video_info_t *dec_info)
-{
-    dec_info->codec = get_video_dec_codec(info->codec);
-    dec_info->width = info->width;
-    dec_info->height = info->height;
-    dec_info->fps = info->fps;
-}
 
-static int pc_on_video_info(esp_peer_video_stream_info_t *info, void *ctx)
-{
-    webrtc_t *rtc = (webrtc_t *)ctx;
-    av_render_video_info_t video_info = {};
-    convert_dec_vid_info(info, &video_info);
-    av_render_add_video_stream(rtc->play_handle, &video_info);
-    rtc->recv_vid_info.codec = info->codec;
-    return 0;
-}
+
 
 static av_render_audio_codec_t get_dec_codec(esp_peer_audio_codec_t codec)
 {
@@ -346,23 +266,6 @@ static int pc_on_audio_data(esp_peer_audio_frame_t *info, void *ctx)
     return 0;
 }
 
-static int pc_on_video_data(esp_peer_video_frame_t *info, void *ctx)
-{
-    webrtc_t *rtc = (webrtc_t *)ctx;
-    if (rtc->running == false) {
-        return 0;
-    }
-    rtc->vid_recv_num++;
-    rtc->vid_recv_size += info->size;
-    av_render_video_data_t video_data = {
-        .pts = info->pts,
-        .data = info->data,
-        .size = info->size,
-    };
-    av_render_add_video_data(rtc->play_handle, &video_data);
-    return 0;
-}
-
 static int pc_on_data(esp_peer_data_frame_t *frame, void *ctx)
 {
     webrtc_t *rtc = (webrtc_t *)ctx;
@@ -382,16 +285,9 @@ static int pc_on_data(esp_peer_data_frame_t *frame, void *ctx)
     // Treat received data as video data
     if (rtc->recv_vid_info.codec == ESP_PEER_VIDEO_CODEC_NONE) {
         rtc->recv_vid_info.codec = rtc->rtc_cfg.peer_cfg.video_info.codec;
-        av_render_video_info_t video_info = {};
-        convert_dec_vid_info(&rtc->recv_vid_info, &video_info);
-        av_render_add_video_stream(rtc->play_handle, &video_info);
     }
-    av_render_video_data_t video_data = {
-        .data = frame->data,
-        .size = frame->size,
-    };
-    av_render_add_video_data(rtc->play_handle, &video_data);
     return 0;
+    
 }
 
 static void free_server_cfg(webrtc_t *rtc)
@@ -458,18 +354,6 @@ static esp_capture_codec_type_t get_capture_audio_codec(esp_peer_audio_codec_t a
     }
 }
 
-static esp_capture_codec_type_t get_capture_video_codec(esp_peer_audio_codec_t vid_codec)
-{
-    switch (vid_codec) {
-        default:
-            return ESP_CAPTURE_CODEC_TYPE_NONE;
-        case ESP_PEER_VIDEO_CODEC_H264:
-            return ESP_CAPTURE_CODEC_TYPE_H264;
-        case ESP_PEER_VIDEO_CODEC_MJPEG:
-            return ESP_CAPTURE_CODEC_TYPE_MJPEG;
-    }
-}
-
 static int pc_close(webrtc_t *rtc)
 {
     if (rtc->pc) {
@@ -530,9 +414,7 @@ static int pc_start(webrtc_t *rtc, esp_peer_ice_server_cfg_t *server_info, int s
         .extra_size = rtc->rtc_cfg.peer_cfg.extra_size,
         .on_state = pc_on_state,
         .on_msg = pc_on_msg,
-        .on_video_info = pc_on_video_info,
         .on_audio_info = pc_on_audio_info,
-        .on_video_data = pc_on_video_data,
         .on_audio_data = pc_on_audio_data,
         .on_channel_open = pc_on_channel_open,
         .on_channel_close = pc_on_channel_close,
@@ -564,12 +446,6 @@ static int pc_start(webrtc_t *rtc, esp_peer_ice_server_cfg_t *server_info, int s
             .channel = peer_cfg.audio_info.channel ? peer_cfg.audio_info.channel : 1,
             .bits_per_sample = 16,
         },
-        .video_info = {
-            .codec = get_capture_video_codec(rtc->rtc_cfg.peer_cfg.video_info.codec),
-            .width = rtc->rtc_cfg.peer_cfg.video_info.width,
-            .height = rtc->rtc_cfg.peer_cfg.video_info.height,
-            .fps = rtc->rtc_cfg.peer_cfg.video_info.fps,
-        },
     };
     rtc->play_handle = rtc->media_provider.player;
     if (peer_cfg.audio_dir == ESP_PEER_MEDIA_DIR_RECV_ONLY) {
@@ -577,12 +453,10 @@ static int pc_start(webrtc_t *rtc, esp_peer_ice_server_cfg_t *server_info, int s
     } else if (peer_cfg.audio_dir == ESP_PEER_MEDIA_DIR_SEND_ONLY) {
         rtc->play_handle = NULL;
     }
-    if (peer_cfg.video_dir == ESP_PEER_MEDIA_DIR_RECV_ONLY) {
-        sink_cfg.video_info.codec = ESP_CAPTURE_CODEC_TYPE_NONE;
-    }
     esp_capture_setup_path(rtc->media_provider.capture, ESP_CAPTURE_PATH_PRIMARY, &sink_cfg, &rtc->capture_path);
     esp_capture_enable_path(rtc->capture_path, ESP_CAPTURE_RUN_TYPE_ALWAYS);
     return ret;
+    
 }
 
 static int start_peer_connection(webrtc_t *rtc, esp_peer_signaling_ice_info_t *info)

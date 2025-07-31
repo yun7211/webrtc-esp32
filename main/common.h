@@ -1,5 +1,4 @@
 #pragma once
-
 #include "settings.h"
 #include "media_sys.h"
 #include "network.h"

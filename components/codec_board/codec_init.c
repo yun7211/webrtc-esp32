@@ -1,7 +1,5 @@
 #include <string.h>
 #include <stdint.h>
-#include "driver/i2c.h"
-#include "esp_idf_version.h"
 #include "driver/i2s_std.h"
 #include "soc/soc_caps.h"
 #include "esp_codec_dev.h"
@@ -12,7 +10,6 @@
 #include "esp_log.h"
 #include "dummy_codec.h"
 #include "dummy_codec_1.h"
-#include "driver/i2c_master.h"
 
 
 #define TAG "CODEC_INIT"
@@ -30,80 +27,14 @@ typedef struct {
     esp_codec_dev_handle_t       record_dev;
 } codec_res_t;
 
-#define USE_I2C_MASTER
 typedef struct {
-    bool inited;
+    bool                         inited;
     i2s_chan_handle_t tx_handle;
     i2s_chan_handle_t rx_handle;
-
 } i2s_keep_t;
 
-static bool                    i2c_inited[MAX_I2C_NUM];
-static i2c_master_bus_handle_t i2c_bus_handle[MAX_I2C_NUM];
 static i2s_keep_t             *i2s_keep[MAX_I2S_NUM];
 static codec_res_t             codec_res;
-
-static int _i2c_init(uint8_t port)
-{
-    if (port >= MAX_I2C_NUM) {
-        return -1;
-    }
-    if (i2c_inited[port]) {
-        return 0;
-    }
-    codec_i2c_pin_t i2c_pin;
-    if (get_i2c_pin(port, &i2c_pin)) {
-        ESP_LOGE(TAG, "Fail to get i2c pin");
-        return -1;
-    }
-    // workaround to check i2c initialized already
-    int ret = 0;
-#ifdef USE_I2C_MASTER
-    i2c_master_bus_config_t i2c_bus_config = { 0 };
-    i2c_bus_config.clk_source = I2C_CLK_SRC_DEFAULT;
-    i2c_bus_config.i2c_port = port;
-    i2c_bus_config.scl_io_num = i2c_pin.scl;
-    i2c_bus_config.sda_io_num = i2c_pin.sda;
-    i2c_bus_config.glitch_ignore_cnt = 7;
-    i2c_bus_config.flags.enable_internal_pullup = true;
-    ret = i2c_new_master_bus(&i2c_bus_config, &i2c_bus_handle[port]);
-    if (ret != ESP_OK) {
-        ESP_LOGE(TAG, "failed to initialize I2C master bus port %d", port);
-        return -1;
-    }
-    ESP_LOGI(TAG, "Set mater handle %d %p", port, i2c_bus_handle[port]);
-#endif
-    if (ret == 0) {
-        i2c_inited[port] = true;
-    }
-    return ret;
-}
-
-void *get_i2c_bus_handle(uint8_t port)
-{
-#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 4, 0)
-    // Try to get port from I2C driver directly
-    i2c_master_bus_handle_t bus_handle = NULL;
-    i2c_master_get_bus_handle(port, &bus_handle);
-    return bus_handle;
-#endif
-    return i2c_bus_handle[port];
-}
-
-static int _i2c_deinit(uint8_t port)
-{
-    if (port >= MAX_I2C_NUM || i2c_inited[port] == false) {
-        return -1;
-    }
-#ifdef USE_I2C_MASTER
-    i2c_del_master_bus(i2c_bus_handle[port]);
-#else
-    i2c_driver_delete(port);
-#endif
-    i2c_bus_handle[port] = NULL;
-    i2c_inited[port] = false;
-    return 0;
-}
 
 static int _i2s_init(uint8_t port, esp_codec_dev_type_t dev_type, codec_init_cfg_t *init_cfg)
 {
@@ -138,10 +69,9 @@ static int _i2s_init(uint8_t port, esp_codec_dev_type_t dev_type, codec_init_cfg
             .din = i2s_cfg.din,
         },
     };
-
     std_cfg.slot_cfg.slot_mask = I2S_STD_SLOT_LEFT;
-    bool output = (dev_type & ESP_CODEC_DEV_TYPE_OUT) > 0;
-    bool input = (dev_type & ESP_CODEC_DEV_TYPE_IN) > 0;
+    bool output = (dev_type & esp_codec_dev_TYPE_OUT) > 0;
+    bool input = (dev_type & esp_codec_dev_TYPE_IN) > 0;
     // Same I2S have tx and rx but use rx or tx only
     if (output && init_cfg->out_mode == CODEC_I2S_MODE_NONE) {
         output = false;
@@ -188,7 +118,6 @@ static int _i2s_deinit(uint8_t port)
     if (i2s_keep[port] == NULL) {
         return 0;
     }
-#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0)
     if (i2s_keep[port]->tx_handle) {
         i2s_channel_disable(i2s_keep[port]->tx_handle);
     }
@@ -201,34 +130,9 @@ static int _i2s_deinit(uint8_t port)
     if (i2s_keep[port]->rx_handle) {
         i2s_del_channel(i2s_keep[port]->rx_handle);
     }
-#else
-    i2s_driver_uninstall(port);
-#endif
     free(i2s_keep[port]);
     i2s_keep[port] = NULL;
     return 0;
-}
-
-int init_i2c(uint8_t port)
-{
-    return _i2c_init(port);
-}
-
-int deinit_i2c(uint8_t port)
-{
-    return _i2c_deinit(port);
-}
-
-static int check_i2c_inited(int8_t port)
-{
-    if (port < 0) {
-        return 0;
-    }
-    // Already installed
-    if (get_i2c_bus_handle(port)) {
-        return 0;
-    }
-    return _i2c_init(port);
 }
 
 int init_codec(codec_init_cfg_t *cfg)
@@ -255,32 +159,20 @@ int init_codec(codec_init_cfg_t *cfg)
         ESP_LOGE(TAG, "No codec device found");
         return -1;
     }
-    // Try to get I2C handle
-    // check_i2c_inited(0);
-    // Init i2c and i2s
+
     bool same_i2s = (has_in && has_out && out_cfg.i2s_port == in_cfg.i2s_port);
     ESP_LOGI(TAG, "in:%d out:%d port: %d", has_in, has_out, out_cfg.i2s_port == in_cfg.i2s_port);
-    /*如果只是用一个i2s->ESP_CODEC_DEV_TYPE_IN_OUT*/
+    /*如果只是用一个i2s->esp_codec_dev_TYPE_IN_OUT*/
 
     if (has_out) {
-        // if (check_i2c_inited(out_cfg.i2c_port) < 0) {
-        //     ESP_LOGI(TAG, "Fail to int i2c: %d", out_cfg.i2c_port);
-        //     return -1;
-        // }
-        // ESP_LOGI(TAG, "Success to int i2c: %d", in_cfg.i2c_port);
-        if (_i2s_init(out_cfg.i2s_port, same_i2s ? ESP_CODEC_DEV_TYPE_IN_OUT : ESP_CODEC_DEV_TYPE_OUT, cfg)) {
+        if (_i2s_init(out_cfg.i2s_port, same_i2s ? esp_codec_dev_TYPE_IN_OUT : esp_codec_dev_TYPE_OUT, cfg)) {
             ESP_LOGE(TAG, "Fail to init i2s: %d", out_cfg.i2s_port);
             return -1;
         }
         ESP_LOGI(TAG, "Success to init i2s: %d", in_cfg.i2s_port);
     }
     if (has_in) {
-        // if (check_i2c_inited(in_cfg.i2c_port) < 0) {
-        //     ESP_LOGI(TAG, "Fail to int i2c: %d", in_cfg.i2c_port);
-        //     return -1;
-        // }
-        // ESP_LOGI(TAG, "Success to int i2c: %d", in_cfg.i2c_port);
-        if (_i2s_init(in_cfg.i2s_port, same_i2s ? ESP_CODEC_DEV_TYPE_IN_OUT : ESP_CODEC_DEV_TYPE_IN, cfg)) {
+        if (_i2s_init(in_cfg.i2s_port, same_i2s ? esp_codec_dev_TYPE_IN_OUT : esp_codec_dev_TYPE_IN, cfg)) {
             ESP_LOGE(TAG, "Fail to init i2s: %d", in_cfg.i2s_port);
             return -1;
         }
@@ -300,27 +192,8 @@ int init_codec(codec_init_cfg_t *cfg)
 
         codec_res.data_if = audio_codec_new_i2s_data(&i2s_out_cfg);//max98357-->speaker
 
-        audio_codec_i2c_cfg_t i2c_cfg = {
-            .port = out_cfg.i2c_port,
-#ifdef USE_I2C_MASTER
-            .bus_handle = get_i2c_bus_handle(out_cfg.i2c_port),
-#endif
-        };
         // TODO add other codec support
         switch (out_cfg.codec_type) {
-            case CODEC_TYPE_ES8311: {
-                i2c_cfg.addr = out_cfg.i2c_addr ? out_cfg.i2c_addr : ES8311_CODEC_DEFAULT_ADDR;
-                codec_res.out_ctrl_if = audio_codec_new_i2c_ctrl(&i2c_cfg);
-                es8311_codec_cfg_t es8311_cfg = {
-                    .codec_mode = ESP_CODEC_DEV_WORK_MODE_DAC,
-                    .ctrl_if = codec_res.out_ctrl_if,
-                    .gpio_if = codec_res.gpio_if,
-                    .pa_pin = out_cfg.pa_pin,
-                    .use_mclk = out_cfg.use_mclk,
-                    .hw_gain.pa_gain = out_cfg.pa_gain,
-                };
-                codec_res.out_codec_if = es8311_codec_new(&es8311_cfg);
-            } break;
             case CODEC_TYPE_DUMMY: {
                 dummy_codec_cfg_t dummy_cfg = {
                     .gpio_if = codec_res.gpio_if,
@@ -335,10 +208,10 @@ int init_codec(codec_init_cfg_t *cfg)
         esp_codec_dev_cfg_t dev_cfg = {
             .codec_if = codec_res.out_codec_if,
             .data_if = codec_res.data_if,
-            .dev_type = ESP_CODEC_DEV_TYPE_OUT,
+            .dev_type = esp_codec_dev_TYPE_OUT,
         };
         if (same_codec && cfg->reuse_dev) {
-            dev_cfg.dev_type = ESP_CODEC_DEV_TYPE_IN_OUT;
+            dev_cfg.dev_type = esp_codec_dev_TYPE_IN_OUT;
             // ESP_LOGE("lw_test", "IN_OUT");
         }
         codec_res.play_dev = esp_codec_dev_new(&dev_cfg);
@@ -347,13 +220,13 @@ int init_codec(codec_init_cfg_t *cfg)
                 codec_res.record_dev = codec_res.play_dev;
             } else {
                 // separate record from playback so that can set different fs
-                dev_cfg.dev_type = ESP_CODEC_DEV_TYPE_IN;
+                dev_cfg.dev_type = esp_codec_dev_TYPE_IN;
                 codec_res.record_dev = esp_codec_dev_new(&dev_cfg);
             }
         }
     }
     if (same_codec == false && has_in) {
-        // ESP_LOGE("lw_test", "begin_in");//
+        // ESP_LOGE("lw_test", "begin_in");
         if (same_i2s == false) {
             audio_codec_i2s_cfg_t i2s_in_cfg = {
                 .port = in_cfg.i2s_port,
@@ -362,37 +235,9 @@ int init_codec(codec_init_cfg_t *cfg)
             ESP_LOGI(TAG, "Get in handle %p port %d", i2s_in_cfg.rx_handle, i2s_in_cfg.port);
             codec_res.data_in_if = audio_codec_new_i2s_data(&i2s_in_cfg);//inmp441-->mic
         }
-        // //强制改输入的设置
-    //     if (codec_res.data_in_if) {
-    //     esp_codec_dev_sample_info_t fs = {
-    //         .sample_rate = 16000,
-    //         .channel = 1,
-    //         .bits_per_sample = 32,
-    //         .channel_mask = ESP_CODEC_DEV_MAKE_CHANNEL_MASK(0)
-    //     };
-    //     int ret = codec_res.data_in_if->set_fmt(codec_res.data_in_if, ESP_CODEC_DEV_TYPE_IN, &fs);
-    //     if (ret != ESP_CODEC_DEV_OK) {
-    //         ESP_LOGE(TAG, "Failed to set input format: %d", ret);
-    //     }
-    //   }
 
-        audio_codec_i2c_cfg_t i2c_cfg = {
-            .port = in_cfg.i2c_port,
-#ifdef USE_I2C_MASTER
-            .bus_handle = get_i2c_bus_handle(in_cfg.i2c_port),
-#endif
-        };
         // TODO add other codec support
         switch (in_cfg.codec_type) {
-            case CODEC_TYPE_ES7210: {
-                i2c_cfg.addr = in_cfg.i2c_addr ? in_cfg.i2c_addr : ES7210_CODEC_DEFAULT_ADDR;
-                codec_res.in_ctrl_if = audio_codec_new_i2c_ctrl(&i2c_cfg);
-                es7210_codec_cfg_t es7210_cfg = {
-                    .ctrl_if = codec_res.in_ctrl_if,
-                    .mic_selected = ES7120_SEL_MIC1 | ES7120_SEL_MIC2,
-                };
-                codec_res.in_codec_if = es7210_codec_new(&es7210_cfg);
-            } break;
             case CODEC_TYPE_DUMMY: {
                 dummy_codec_cfg_t dummy_cfg = {
                     .gpio_if = codec_res.gpio_if,
@@ -410,11 +255,10 @@ int init_codec(codec_init_cfg_t *cfg)
             default:
                 break;
         }
-
         esp_codec_dev_cfg_t dev_cfg = {
             .codec_if = codec_res.in_codec_if,
             .data_if = same_i2s ? codec_res.data_if : codec_res.data_in_if,
-            .dev_type = ESP_CODEC_DEV_TYPE_IN,
+            .dev_type = esp_codec_dev_TYPE_IN,
         };
         codec_res.record_dev = esp_codec_dev_new(&dev_cfg);
         // ESP_LOGE("lw_test", "in_dev_success");
@@ -426,20 +270,8 @@ int init_codec(codec_init_cfg_t *cfg)
     }
     if (codec_res.record_dev) {
         esp_codec_dev_set_in_gain(codec_res.record_dev, 50);//麦克风音量调整
-        // ESP_LOGE("lw_test", "set_in_gain");
     }
     if ((codec_res.play_dev != NULL) || (codec_res.record_dev != NULL)) {
-        ESP_LOGE("lw_test", "Check i2s_keep[0]: inited=%d tx=%p rx=%p",
-         i2s_keep[0] ? i2s_keep[0]->inited : -1,
-         i2s_keep[0] ? i2s_keep[0]->tx_handle : NULL,
-         i2s_keep[0] ? i2s_keep[0]->rx_handle : NULL);
-
-       ESP_LOGE("lw_test", "Check i2s_keep[1]: inited=%d tx=%p rx=%p",
-         i2s_keep[1] ? i2s_keep[1]->inited : -1,
-         i2s_keep[1] ? i2s_keep[1]->tx_handle : NULL,
-         i2s_keep[1] ? i2s_keep[1]->rx_handle : NULL);
-
-
         codec_res.inited = true;
         return 0;
     }
@@ -498,10 +330,6 @@ void deinit_codec(void)
     if (codec_res.gpio_if) {
         audio_codec_delete_gpio_if(codec_res.gpio_if);
         codec_res.gpio_if = NULL;
-    }
-    for (int i = 0; i < MAX_I2C_NUM; i++) {
-        _i2c_deinit(i);
-        _i2s_deinit(i);
     }
     codec_res.inited = false;
 }

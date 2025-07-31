@@ -2,33 +2,14 @@
 # support i2c_port, i2s_port settings
 # support pa_gain, i2c_addr setting
 
-Board: ESP32S3_EYE
-i2c: {sda: 4, scl: 5}
-i2s: {mclk: -1, bclk: 41, ws: 42, dout: -1, din: 2}
-in: {codec: DUMMY, i2c_port: -1}
-sdcard: {clk: 39, cmd: 38, d0: 40}
-camera: {type: dvp, xclk: 15, pclk: 13, vsync: 6, href: 7, d0: 11, d1: 9, d2: 8, d3: 10, d4: 12, d5: 18, d6: 17, d7: 16}
-
 Board: DUMMY_CODEC_BOARD
 i2s: {mclk: -1, bclk: 5, ws: 4, din: 6, dout: 7}  
 in: {codec: DUMMY_1 , i2s_port: 0} # INMP441
 out: {codec: DUMMY, i2s_port: 0} # MAX98357
 
-Board: DUMMY_CODEC_BOARD_3
+Board: DUMMY_CODEC_BOARD_1
 i2s: {mclk: -1, bclk: 5, ws: 4, din: 6, dout: 7}  
 in_out: {codec: DUMMY，i2s_port:0 }
-
-Board: DUMMY_CODEC_BOARD_1
-i2s: {mclk: -1, bclk: 5, ws: 4, din: 6, dout: -1}
-i2s: {mclk: -1, bclk: 15, ws: 16, din: -1, dout: 7}
-in: {codec: DUMMY_1 , i2s_port: 0} # INMP441
-out: {codec: DUMMY, i2s_port: 1} # MAX98357
-
-Board: DUMMY_CODEC_BOARD_2
-i2s: {mclk: -1, bclk: 15, ws: 16, din: -1, dout: 7}
-i2s: {mclk: -1, bclk: 5, ws: 4, din: 6, dout: -1}
-out: {codec: DUMMY, i2s_port: 0} # MAX98357
-in: {codec: DUMMY_1 , i2s_port: 1} # INMP441
 
 Board: ESP32_S3_BOX_3
 i2c: {sda: 8, scl: 18}

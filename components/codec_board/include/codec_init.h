@@ -26,32 +26,6 @@ typedef struct {
     bool             reuse_dev;       /*!< Use same handle for both input and output */
 } codec_init_cfg_t;
 
-/**
- * @brief  Initialize I2C driver
- *
- * @note  When user want to get I2C bus handle either use `get_i2c_bus_handle`
- *        Or use IDF API `i2c_master_get_bus_handle` on IDFv5.4 or high
- *
- * @param[in]  port  I2C port
- *
- * @return
- *       - 0       On success
- *       - Others  Fail to initialize
- */
-int init_i2c(uint8_t port);
-
-/**
- * @brief  Deinitialize I2C driver
- *
- * @note  Attention make sure no driver use I2C bus anymore before do this action
- *
- * @param[in]  port  I2C port
- *
- * @return
- *       - 0       On success
- *       - Others  Fail to initialize
- */
-int deinit_i2c(uint8_t port);
 
 /**
  * @brief  Initialize codec
@@ -82,62 +56,12 @@ esp_codec_dev_handle_t get_playback_handle(void);
  */
 esp_codec_dev_handle_t get_record_handle(void);
 
-/**
- * @brief  Get I2C master bus handle by port
- *
- * @param[in]  port  I2C bus port
- *
- * @return
- *       - NULL    Fail to get I2C bus handle
- *       - Others  I2C bus handle
- */
-void *get_i2c_bus_handle(uint8_t port);
-
-/**
- * @brief  Mount SDCard
- *
- * @return
- *       - 0       On success
- *       - Others  Fail to mount
- */
-int mount_sdcard(void);
-
-/**
- * @brief  Get mounted SDCard handle
- *
- * @return
- *       - 0       On success
- *       - Others  Fail to mount
- */
-void *get_sdcard_handle(void);
-
-/**
- * @brief  Unmount SDCard
- */
-void unmount_sdcard(void);
 
 /**
  * @brief  Deinitialize codec
  */
 void deinit_codec(void);
 
-/**
- * @brief  Initialized for LCD
- *
- * @return
- *       - 0       On success
- *       - Others  Fail to init LCD
- */
-int board_lcd_init(void);
-
-/**
- * @brief  Get LCD handle
- *
- * @return
- *       - NULL    Fail to get LCD handle
- *       - Others  LCD handle
- */
-void *board_get_lcd_handle(void);
 
 #ifdef __cplusplus
 }
