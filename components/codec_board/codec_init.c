@@ -13,9 +13,7 @@
 #include "dummy_codec.h"
 #include "dummy_codec_1.h"
 #include "driver/i2c_master.h"
-#include "esp_vfs_fat.h"
-#include "driver/sdmmc_host.h"
-#include "driver/sdmmc_defs.h"
+
 
 #define TAG "CODEC_INIT"
 
@@ -262,9 +260,11 @@ int init_codec(codec_init_cfg_t *cfg)
     // Init i2c and i2s
     bool same_i2s = (has_in && has_out && out_cfg.i2s_port == in_cfg.i2s_port);
     ESP_LOGI(TAG, "in:%d out:%d port: %d", has_in, has_out, out_cfg.i2s_port == in_cfg.i2s_port);
+    /*如果只是用一个i2s->ESP_CODEC_DEV_TYPE_IN_OUT*/
+
     if (has_out) {
         // if (check_i2c_inited(out_cfg.i2c_port) < 0) {
-        //     ESP_LOGE(TAG, "Fail to int i2c: %d", out_cfg.i2c_port);
+        //     ESP_LOGI(TAG, "Fail to int i2c: %d", out_cfg.i2c_port);
         //     return -1;
         // }
         // ESP_LOGI(TAG, "Success to int i2c: %d", in_cfg.i2c_port);
@@ -276,7 +276,7 @@ int init_codec(codec_init_cfg_t *cfg)
     }
     if (has_in) {
         // if (check_i2c_inited(in_cfg.i2c_port) < 0) {
-        //     ESP_LOGE(TAG, "Fail to int i2c: %d", in_cfg.i2c_port);
+        //     ESP_LOGI(TAG, "Fail to int i2c: %d", in_cfg.i2c_port);
         //     return -1;
         // }
         // ESP_LOGI(TAG, "Success to int i2c: %d", in_cfg.i2c_port);
@@ -293,36 +293,34 @@ int init_codec(codec_init_cfg_t *cfg)
     if (has_out) {
         audio_codec_i2s_cfg_t i2s_out_cfg = {
             .port = out_cfg.i2s_port,
-#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0)
             .tx_handle = i2s_keep[out_cfg.i2s_port]->tx_handle,
             .rx_handle = i2s_keep[out_cfg.i2s_port]->rx_handle,
-#endif
         };
         ESP_LOGI(TAG, "Get out handle %p port %d", i2s_out_cfg.tx_handle, out_cfg.i2s_port);
-        codec_res.data_if = audio_codec_new_i2s_data(&i2s_out_cfg);
-        // ESP_LOGE("lw_test", "rx_tx_data");//
 
-//         audio_codec_i2c_cfg_t i2c_cfg = {
-//             .port = out_cfg.i2c_port,
-// #ifdef USE_I2C_MASTER
-//             .bus_handle = get_i2c_bus_handle(out_cfg.i2c_port),
-// #endif
-//         };
+        codec_res.data_if = audio_codec_new_i2s_data(&i2s_out_cfg);//max98357-->speaker
+
+        audio_codec_i2c_cfg_t i2c_cfg = {
+            .port = out_cfg.i2c_port,
+#ifdef USE_I2C_MASTER
+            .bus_handle = get_i2c_bus_handle(out_cfg.i2c_port),
+#endif
+        };
         // TODO add other codec support
         switch (out_cfg.codec_type) {
-            // case CODEC_TYPE_ES8311: {
-            //     i2c_cfg.addr = out_cfg.i2c_addr ? out_cfg.i2c_addr : ES8311_CODEC_DEFAULT_ADDR;
-            //     codec_res.out_ctrl_if = audio_codec_new_i2c_ctrl(&i2c_cfg);
-            //     es8311_codec_cfg_t es8311_cfg = {
-            //         .codec_mode = ESP_CODEC_DEV_WORK_MODE_DAC,
-            //         .ctrl_if = codec_res.out_ctrl_if,
-            //         .gpio_if = codec_res.gpio_if,
-            //         .pa_pin = out_cfg.pa_pin,
-            //         .use_mclk = out_cfg.use_mclk,
-            //         .hw_gain.pa_gain = out_cfg.pa_gain,
-            //     };
-            //     codec_res.out_codec_if = es8311_codec_new(&es8311_cfg);
-            // } break;
+            case CODEC_TYPE_ES8311: {
+                i2c_cfg.addr = out_cfg.i2c_addr ? out_cfg.i2c_addr : ES8311_CODEC_DEFAULT_ADDR;
+                codec_res.out_ctrl_if = audio_codec_new_i2c_ctrl(&i2c_cfg);
+                es8311_codec_cfg_t es8311_cfg = {
+                    .codec_mode = ESP_CODEC_DEV_WORK_MODE_DAC,
+                    .ctrl_if = codec_res.out_ctrl_if,
+                    .gpio_if = codec_res.gpio_if,
+                    .pa_pin = out_cfg.pa_pin,
+                    .use_mclk = out_cfg.use_mclk,
+                    .hw_gain.pa_gain = out_cfg.pa_gain,
+                };
+                codec_res.out_codec_if = es8311_codec_new(&es8311_cfg);
+            } break;
             case CODEC_TYPE_DUMMY: {
                 dummy_codec_cfg_t dummy_cfg = {
                     .gpio_if = codec_res.gpio_if,
@@ -339,7 +337,6 @@ int init_codec(codec_init_cfg_t *cfg)
             .data_if = codec_res.data_if,
             .dev_type = ESP_CODEC_DEV_TYPE_OUT,
         };
-        // ESP_LOGE("lw_test", "OUT");//
         if (same_codec && cfg->reuse_dev) {
             dev_cfg.dev_type = ESP_CODEC_DEV_TYPE_IN_OUT;
             // ESP_LOGE("lw_test", "IN_OUT");
@@ -352,7 +349,6 @@ int init_codec(codec_init_cfg_t *cfg)
                 // separate record from playback so that can set different fs
                 dev_cfg.dev_type = ESP_CODEC_DEV_TYPE_IN;
                 codec_res.record_dev = esp_codec_dev_new(&dev_cfg);
-                // ESP_LOGE("lw_test", "IN");
             }
         }
     }
@@ -364,7 +360,7 @@ int init_codec(codec_init_cfg_t *cfg)
                 .rx_handle = i2s_keep[in_cfg.i2s_port]->rx_handle,
             };
             ESP_LOGI(TAG, "Get in handle %p port %d", i2s_in_cfg.rx_handle, i2s_in_cfg.port);
-            codec_res.data_in_if = audio_codec_new_i2s_data(&i2s_in_cfg);
+            codec_res.data_in_if = audio_codec_new_i2s_data(&i2s_in_cfg);//inmp441-->mic
         }
         // //强制改输入的设置
     //     if (codec_res.data_in_if) {
@@ -380,23 +376,23 @@ int init_codec(codec_init_cfg_t *cfg)
     //     }
     //   }
 
-//         audio_codec_i2c_cfg_t i2c_cfg = {
-//             .port = in_cfg.i2c_port,
-// #ifdef USE_I2C_MASTER
-//             .bus_handle = get_i2c_bus_handle(in_cfg.i2c_port),
-// #endif
-//         };
+        audio_codec_i2c_cfg_t i2c_cfg = {
+            .port = in_cfg.i2c_port,
+#ifdef USE_I2C_MASTER
+            .bus_handle = get_i2c_bus_handle(in_cfg.i2c_port),
+#endif
+        };
         // TODO add other codec support
         switch (in_cfg.codec_type) {
-            // case CODEC_TYPE_ES7210: {
-            //     i2c_cfg.addr = in_cfg.i2c_addr ? in_cfg.i2c_addr : ES7210_CODEC_DEFAULT_ADDR;
-            //     codec_res.in_ctrl_if = audio_codec_new_i2c_ctrl(&i2c_cfg);
-            //     es7210_codec_cfg_t es7210_cfg = {
-            //         .ctrl_if = codec_res.in_ctrl_if,
-            //         .mic_selected = ES7120_SEL_MIC1 | ES7120_SEL_MIC2,
-            //     };
-            //     codec_res.in_codec_if = es7210_codec_new(&es7210_cfg);
-            // } break;
+            case CODEC_TYPE_ES7210: {
+                i2c_cfg.addr = in_cfg.i2c_addr ? in_cfg.i2c_addr : ES7210_CODEC_DEFAULT_ADDR;
+                codec_res.in_ctrl_if = audio_codec_new_i2c_ctrl(&i2c_cfg);
+                es7210_codec_cfg_t es7210_cfg = {
+                    .ctrl_if = codec_res.in_ctrl_if,
+                    .mic_selected = ES7120_SEL_MIC1 | ES7120_SEL_MIC2,
+                };
+                codec_res.in_codec_if = es7210_codec_new(&es7210_cfg);
+            } break;
             case CODEC_TYPE_DUMMY: {
                 dummy_codec_cfg_t dummy_cfg = {
                     .gpio_if = codec_res.gpio_if,
@@ -414,6 +410,7 @@ int init_codec(codec_init_cfg_t *cfg)
             default:
                 break;
         }
+
         esp_codec_dev_cfg_t dev_cfg = {
             .codec_if = codec_res.in_codec_if,
             .data_if = same_i2s ? codec_res.data_if : codec_res.data_in_if,
@@ -422,6 +419,7 @@ int init_codec(codec_init_cfg_t *cfg)
         codec_res.record_dev = esp_codec_dev_new(&dev_cfg);
         // ESP_LOGE("lw_test", "in_dev_success");
     }
+
     // Set default volume and gain for play and record
     if (codec_res.play_dev) {
         esp_codec_dev_set_out_vol(codec_res.play_dev, 100);//扬声器音量调整
@@ -508,60 +506,4 @@ void deinit_codec(void)
     codec_res.inited = false;
 }
 
-static sdmmc_card_t *card = NULL;
 
-int mount_sdcard(void)
-{
-    sdcard_cfg_t cfg = { 0 };
-    int ret = get_sdcard_config(&cfg);
-    if (ret != 0) {
-        return ret;
-    }
-
-#if SOC_SDMMC_HOST_SUPPORTED
-    esp_vfs_fat_sdmmc_mount_config_t mount_config = {
-        .format_if_mount_failed = false,
-        .max_files = 5,
-    };
-    sdmmc_host_t host = SDMMC_HOST_DEFAULT();
-#if CONFIG_IDF_TARGET_ESP32P4
-    host.slot = 0;
-    host.max_freq_khz = SDMMC_FREQ_HIGHSPEED;
-#endif
-    sdmmc_slot_config_t slot_config = SDMMC_SLOT_CONFIG_DEFAULT();
-    slot_config.width = cfg.d3 ? 4 : 1;
-#if SOC_SDMMC_USE_GPIO_MATRIX
-    slot_config.width = cfg.d3 ? 4 : 1;
-    slot_config.flags |= SDMMC_SLOT_FLAG_INTERNAL_PULLUP;
-    slot_config.d4 = -1;
-    slot_config.d5 = -1;
-    slot_config.d6 = -1;
-    slot_config.d7 = -1;
-    slot_config.cd = -1;
-    slot_config.wp = -1;
-    slot_config.clk = cfg.clk;
-    slot_config.cmd = cfg.cmd;
-    slot_config.d0 = cfg.d0;
-    slot_config.d1 = cfg.d1 ? cfg.d1 : -1;
-    slot_config.d2 = cfg.d2 ? cfg.d2 : -1;
-    slot_config.d3 = cfg.d3 ? cfg.d3 : -1;
-#endif /* SOC_SDMMC_USE_GPIO_MATRIX */
-    printf("use %d %d %d %d\n", cfg.d0, cfg.d1, cfg.d2, cfg.d3);
-    return esp_vfs_fat_sdmmc_mount("/sdcard", &host, &slot_config, &mount_config, &card);
-#else
-    return -1;
-#endif
-}
-
-void *get_sdcard_handle(void)
-{
-    return card;
-}
-
-void unmount_sdcard(void)
-{
-    if (card) {
-        esp_vfs_fat_sdcard_unmount("/sdcard", card);
-        card = NULL;
-    }
-}

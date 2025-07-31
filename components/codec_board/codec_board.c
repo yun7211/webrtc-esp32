@@ -1,4 +1,4 @@
-#include "codec_board.h"
+  #include "codec_board.h"
 #include "esp_log.h"
 
 #define TAG "BOARD"
@@ -10,7 +10,7 @@ static board_section_t *codec;
 #define RET_ON_NOT_INIT() if (codec == NULL) {   \
     return -1;                                   \
 }
-
+ 
 void set_codec_board_type(const char *codec_type)
 {
     if (codec) {

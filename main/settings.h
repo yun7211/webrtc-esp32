@@ -10,7 +10,7 @@ extern "C" {
 /**
  * @brief  Set for wifi ssid
  */
-#define WIFI_SSID     "test"
+#define WIFI_SSID     "XYTFRobotics"
 
 #define VIDEO_WIDTH  320
 #define VIDEO_HEIGHT 240
@@ -19,13 +19,12 @@ extern "C" {
 /**
  * @brief  Set for wifi password
  */
-#define WIFI_PASSWORD "12345678"
+#define WIFI_PASSWORD "702702702"
 
 /**
  * @brief  Whether enable data channel
  */
 #define DATA_CHANNEL_ENABLED (true)
-
 
 #define DOOR_BELL_RING_BUTTON  0
 

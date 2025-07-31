@@ -16,7 +16,7 @@ out: {codec: DUMMY, i2s_port: 0} # MAX98357
 
 Board: DUMMY_CODEC_BOARD_3
 i2s: {mclk: -1, bclk: 5, ws: 4, din: 6, dout: 7}  
-in_out: {codec: DUMMY，use_mclk: 0 }
+in_out: {codec: DUMMY，i2s_port:0 }
 
 Board: DUMMY_CODEC_BOARD_1
 i2s: {mclk: -1, bclk: 5, ws: 4, din: 6, dout: -1}
@@ -29,7 +29,6 @@ i2s: {mclk: -1, bclk: 15, ws: 16, din: -1, dout: 7}
 i2s: {mclk: -1, bclk: 5, ws: 4, din: 6, dout: -1}
 out: {codec: DUMMY, i2s_port: 0} # MAX98357
 in: {codec: DUMMY_1 , i2s_port: 1} # INMP441
-
 
 Board: ESP32_S3_BOX_3
 i2c: {sda: 8, scl: 18}
