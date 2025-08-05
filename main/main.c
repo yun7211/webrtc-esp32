@@ -53,6 +53,17 @@ static int join_room(int argc, char **argv)
     return 0;
 }
 
+int webrtc_join_room(const char *room_id, char *room_url)
+{
+    if (room_url == NULL) {
+        strcpy(room_url, server_url);
+    }
+    snprintf(room_url, sizeof(room_url), "%s/join/%s", room_url, room_id);
+    ESP_LOGI(TAG, "Start to join in room %s", room_id);
+    start_webrtc(room_url);
+    return 0;
+}
+
 static int leave_room(int argc, char **argv)
 {
     RUN_ASYNC(leave, { stop_webrtc(); });
@@ -98,7 +109,6 @@ static int server_cli(int argc, char **argv)
     ESP_LOGI(TAG, "Select server %s", server_url);
     return 0;
 }
-
 
 static int measure_cli(int argc, char **argv)
 {
